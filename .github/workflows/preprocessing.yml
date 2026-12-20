@@ -1,0 +1,67 @@
+name: Automated Data Preprocessing
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "telco_churn_raw/**"
+      - "preprocessing/automate_AfiqDzakwanAnasti.py"
+      - ".github/workflows/preprocessing.yml"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preprocess:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12.7
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.7"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run automated preprocessing
+        run: |
+          python preprocessing/automate_AfiqDzakwanAnasti.py \
+            --raw-path telco_churn_raw/Telco-Customer-Churn.csv \
+            --output-dir preprocessing/telco_churn_preprocessing
+
+      - name: Verify processed outputs exist
+        run: |
+          ls -lh preprocessing/telco_churn_preprocessing/
+          test -s preprocessing/telco_churn_preprocessing/train_processed.csv
+          test -s preprocessing/telco_churn_preprocessing/test_processed.csv
+          test -s preprocessing/telco_churn_preprocessing/preprocessor.joblib
+
+      - name: Upload processed dataset artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telco-churn-preprocessing
+          path: preprocessing/telco_churn_preprocessing/
+
+      - name: Commit updated processed dataset
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add preprocessing/telco_churn_preprocessing/
+          if git diff --cached --quiet; then
+            echo "No changes in processed dataset."
+          else
+            git commit -m "chore: update preprocessed dataset via GitHub Actions [skip ci]"
+            git push
+          fi
