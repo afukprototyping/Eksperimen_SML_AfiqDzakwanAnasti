@@ -1,13 +1,14 @@
-# Eksperimen_SML_AfiqDzakwanAnasti
+# Eksperimen SML - Telco Customer Churn
 
-Repositori **Kriteria 1 (Advance)** untuk submission akhir kelas *Membangun Sistem Machine Learning* (Dicoding).
+Repositori eksperimen data, eksplorasi (EDA), dan otomatisasi *data preprocessing* pada dataset **IBM Telco Customer Churn** oleh **Afiq Dzakwan Anasti**.
 
-## Dataset
-- **IBM Telco Customer Churn** (`telco_churn_raw/Telco-Customer-Churn.csv`)
-- Sumber publik: `https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv`
-- Target: `Churn` (binary classification: `0` = No, `1` = Yes)
+## Informasi Dataset
+- **Nama Dataset:** IBM Telco Customer Churn (`telco_churn_raw/Telco-Customer-Churn.csv`)
+- **Sumber:** `https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv`
+- **Jumlah Data Awal:** 7.043 baris, 21 kolom
+- **Target:** `Churn` (`0` = Tidak Churn, `1` = Churn)
 
-## Struktur Folder
+## Struktur Direktori
 ```text
 Eksperimen_SML_AfiqDzakwanAnasti/
 ├── .github/workflows/preprocessing.yml
@@ -25,10 +26,10 @@ Eksperimen_SML_AfiqDzakwanAnasti/
 └── README.md
 ```
 
-## Cara Menjalankan Preprocessing Otomatis
+## Menjalankan Preprocessing Secara Lokal
 ```bash
 pip install -r requirements.txt
 python preprocessing/automate_AfiqDzakwanAnasti.py
 ```
 
-Workflow GitHub Actions (`.github/workflows/preprocessing.yml`) akan otomatis menjalankan preprocessing setiap ada perubahan pada data mentah/skrip atau saat dipicu manual melalui `workflow_dispatch`, mengunggah artefak dataset hasil preprocessing, dan melakukan commit pembaruan ke repositori ini.
+Selain dijalankan secara lokal, repositori ini dilengkapi workflow GitHub Actions (`.github/workflows/preprocessing.yml`) untuk menjalankan ulang skrip `automate_AfiqDzakwanAnasti.py` secara otomatis ketika ada pembaruan pada data mentah atau skrip preprocessing.

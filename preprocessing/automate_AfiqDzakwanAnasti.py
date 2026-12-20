@@ -1,14 +1,5 @@
-"""Automated preprocessing pipeline for IBM Telco Customer Churn dataset.
-
-Converted from Eksperimen_AfiqDzakwanAnasti.ipynb to support reproducible,
-automated preprocessing locally and via GitHub Actions.
-"""
-
-from __future__ import annotations
-
 import argparse
 from pathlib import Path
-from typing import Tuple
 
 import joblib
 import numpy as np
@@ -28,48 +19,47 @@ CONTINUOUS_COLS = ["tenure", "MonthlyCharges", "TotalCharges"]
 
 
 def load_data(raw_path: Path) -> pd.DataFrame:
-    """Load raw CSV dataset."""
     if not raw_path.exists():
-        raise FileNotFoundError(f"Raw dataset not found: {raw_path}")
+        raise FileNotFoundError(f"File dataset tidak ditemukan: {raw_path}")
     return pd.read_csv(raw_path)
 
 
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
-    """Clean raw Telco Customer Churn data matching notebook experimentation."""
     cleaned = df.copy()
 
-    # 1. Drop identifier column (no predictive value)
+    # Hapus kolom ID pelanggan karena tidak dipakai sebagai fitur prediksi
     if ID_COL in cleaned.columns:
         cleaned = cleaned.drop(columns=[ID_COL])
 
-    # 2. Coerce TotalCharges (contains blank whitespace strings) to numeric
+    # Kolom TotalCharges punya beberapa nilai spasi kosong (" "), ubah ke numerik
     if "TotalCharges" in cleaned.columns:
         cleaned["TotalCharges"] = pd.to_numeric(
             cleaned["TotalCharges"].astype(str).str.strip().replace("", np.nan),
             errors="coerce",
         )
 
-    # 3. Strip whitespace on object columns
+    # Rapikan spasi berlebih pada kolom teks/kategorikal
     object_cols = cleaned.select_dtypes(include=["object"]).columns.tolist()
     for col in object_cols:
         cleaned[col] = cleaned[col].astype(str).str.strip()
 
-    # 4. Drop exact duplicate rows
+    # Hapus baris duplikat setelah customerID dilepas
     cleaned = cleaned.drop_duplicates().reset_index(drop=True)
 
-    # 5. Handle missing values in target (if any) and encode target Yes/No -> 1/0
+    # Encode label target Churn: No -> 0, Yes -> 1
     cleaned = cleaned.dropna(subset=[TARGET_COL]).reset_index(drop=True)
     if cleaned[TARGET_COL].dtype == object:
         cleaned[TARGET_COL] = cleaned[TARGET_COL].map({"No": 0, "Yes": 1})
     cleaned[TARGET_COL] = cleaned[TARGET_COL].astype(int)
 
-    # 6. Ensure SeniorCitizen is integer/categorical-friendly numeric
     if "SeniorCitizen" in cleaned.columns:
-        cleaned["SeniorCitizen"] = pd.to_numeric(
-            cleaned["SeniorCitizen"], errors="coerce"
-        ).fillna(0).astype(int)
+        cleaned["SeniorCitizen"] = (
+            pd.to_numeric(cleaned["SeniorCitizen"], errors="coerce")
+            .fillna(0)
+            .astype(int)
+        )
 
-    # 7. Binning tenure into lifecycle segments (mirrors notebook step)
+    # Pengelompokan durasi berlangganan (tenure) sesuai tahapan di notebook
     if "tenure" in cleaned.columns:
         cleaned["tenure_group"] = pd.cut(
             cleaned["tenure"],
@@ -82,8 +72,8 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
 
 def cap_outliers_iqr(
     X_train: pd.DataFrame, X_test: pd.DataFrame, cols: list[str]
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Clip continuous outliers using IQR bounds fitted on training data only."""
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    # Batas IQR dihitung dari data train saja untuk mencegah data leakage
     X_train_capped = X_train.copy()
     X_test_capped = X_test.copy()
 
@@ -105,7 +95,6 @@ def cap_outliers_iqr(
 def build_preprocessor(
     numeric_features: list[str], categorical_features: list[str]
 ) -> ColumnTransformer:
-    """Create scikit-learn ColumnTransformer for numeric & categorical features."""
     numeric_transformer = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="median")),
@@ -133,12 +122,7 @@ def preprocess_data(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     test_size: float = 0.2,
     random_state: int = 42,
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """Run full automated preprocessing and persist train-ready outputs.
-
-    Returns:
-        X_train_df, X_test_df, y_train, y_test
-    """
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     raw_df = load_data(raw_path)
     cleaned_df = clean_data(raw_df)
 
@@ -153,7 +137,6 @@ def preprocess_data(
         stratify=y,
     )
 
-    # Fit IQR outlier bounds on training set only (prevent data leakage)
     X_train, X_test = cap_outliers_iqr(X_train, X_test, CONTINUOUS_COLS)
 
     numeric_features = X_train.select_dtypes(include=[np.number]).columns.tolist()
@@ -169,7 +152,7 @@ def preprocess_data(
     X_train_df = pd.DataFrame(X_train_arr, columns=feature_names, index=X_train.index)
     X_test_df = pd.DataFrame(X_test_arr, columns=feature_names, index=X_test.index)
 
-    # Persist processed datasets and fitted preprocessor pipeline
+    # Simpan dataset siap latih beserta pipeline preprocessor untuk kebutuhan inference
     output_dir.mkdir(parents=True, exist_ok=True)
 
     train_processed = X_train_df.copy()
@@ -198,20 +181,10 @@ def preprocess_data(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Automated preprocessing for Telco Customer Churn dataset."
+        description="Otomatisasi preprocessing dataset Telco Customer Churn."
     )
-    parser.add_argument(
-        "--raw-path",
-        type=Path,
-        default=DEFAULT_RAW_PATH,
-        help="Path to raw CSV dataset.",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help="Directory to save processed datasets and artifacts.",
-    )
+    parser.add_argument("--raw-path", type=Path, default=DEFAULT_RAW_PATH)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--test-size", type=float, default=0.2)
     parser.add_argument("--random-state", type=int, default=42)
     return parser.parse_args()
